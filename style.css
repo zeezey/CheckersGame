@@ -1,81 +1,667 @@
-body {
-    font-family: sans-serif;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    background-color: #f0f0f0;
+/*
+ * A tournament board on a walnut table, with a paper scoresheet beside it.
+ * The board is green and buff, as official checkerboards are; red and black
+ * checkers have milled edges, and a king is two checkers stacked, crowned.
+ */
+:root {
+    --table: #4a3426;
+    --table-grain: #513a2b;
+    --frame: #24170f;
+    --frame-edge: #5e4130;
+    --green: #2f6b47;
+    --green-lit: #3f8a5d;
+    --buff: #eadbb0;
+    --buff-dim: #c9b88e;
+    --paper: #f4ecd6;
+    --paper-line: #d9cdb0;
+    --ink: #213d6e;
+    --pencil: #5c5247;
+    --gold: #f2c14e;
+
+    --red-face: #b8262c;
+    --red-ridge: #9a1d22;
+    --red-edge: #6e1115;
+    --red-crown: #f6d690;
+    --black-face: #2b2827;
+    --black-ridge: #3f3b38;
+    --black-edge: #0c0b0b;
+    --black-crown: #d8c28a;
+
+    --serif: "Palatino Linotype", Palatino, "Book Antiqua", "URW Palladio L", "Iowan Old Style", Georgia, serif;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+    --board: min(92vw, max(300px, 100svh - 210px), 640px);
+    --frame-pad: calc(var(--board) * 0.025);
+    --step: 200ms;
 }
 
-#board-container {
-    display: flex;
+@media (prefers-reduced-motion: reduce) {
+    :root { --step: 0ms; }
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    color: var(--buff);
+    font-family: var(--serif);
+    background-color: var(--table);
+    background-image:
+        repeating-linear-gradient(97deg, transparent 0 11px, rgba(0, 0, 0, 0.05) 11px 13px, transparent 13px 31px),
+        repeating-linear-gradient(93deg, var(--table) 0 40px, var(--table-grain) 40px 75px, var(--table) 75px 120px);
+}
+
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+button,
+input {
+    font: inherit;
+}
+
+/* ---- Layout -------------------------------------------------------------- */
+
+.page {
+    display: grid;
+    grid-template-columns: auto minmax(280px, 340px);
+    grid-template-areas:
+        "head head"
+        "play sheet";
+    gap: 18px 40px;
     justify-content: center;
-    margin-top: 20px;
+    align-items: start;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 20px 24px 40px;
+}
+
+.masthead {
+    grid-area: head;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 18px;
+}
+
+h1 {
+    margin: 0;
+    font-size: 2.6rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    line-height: 1;
+}
+
+.tagline {
+    margin: 0;
+    color: var(--buff-dim);
+    font-style: italic;
+    font-size: 1.05rem;
+}
+
+.play {
+    grid-area: play;
+    width: calc(var(--board) + 2 * var(--frame-pad));
+}
+
+.sheet {
+    grid-area: sheet;
+}
+
+@media (max-width: 960px) {
+    .page {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: "head" "play" "sheet";
+        justify-items: center;
+        padding: 14px 12px 32px;
+    }
+    .masthead {
+        justify-content: center;
+        text-align: center;
+    }
+    .sheet {
+        width: 100%;
+        max-width: calc(var(--board) + 2 * var(--frame-pad));
+    }
+    :root {
+        /* board + frame (2 x 2.5%) fills the width less the page padding. --frame-pad is derived
+           from --board, so it must not appear here (that would be a cycle). */
+        --board: min(calc((100vw - 24px) / 1.05), 640px);
+    }
+}
+
+@media (max-width: 480px) {
+    h1 { font-size: 2rem; }
+    .tagline { font-size: 0.95rem; }
+}
+
+/* ---- Seats --------------------------------------------------------------- */
+
+.seat {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 6px 4px;
+    color: var(--buff-dim);
+    font-family: var(--sans);
+    font-size: 0.92rem;
+}
+
+.seat .chip {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    box-shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
+}
+
+.seat.red .chip { background: var(--red-face); }
+.seat.black .chip { background: var(--black-face); box-shadow: 0 2px 0 rgba(0, 0, 0, 0.45), 0 0 0 1px var(--frame-edge); }
+
+.seat-name {
+    color: var(--buff);
+    font-family: var(--serif);
+    font-size: 1.15rem;
+    font-weight: 700;
+}
+
+.seat-flag {
+    display: none;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: var(--gold);
+    color: #3a2a0c;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.seat.to-move .seat-flag { display: inline-block; }
+
+.captures {
+    display: flex;
+    margin-left: auto;
+    padding-left: 10px;
+}
+
+.mini {
+    width: 15px;
+    height: 15px;
+    margin-left: -6px;
+    border-radius: 50%;
+    box-shadow: 0 1px 0 rgba(0, 0, 0, 0.5);
+}
+
+.mini:first-child { margin-left: 0; }
+.mini.red { background: var(--red-face); border: 1px solid var(--red-edge); }
+.mini.black { background: var(--black-face); border: 1px solid #5b5550; }
+
+/* ---- Board ----------------------------------------------------------------- */
+
+.board-frame {
+    padding: var(--frame-pad);
+    border-radius: 6px;
+    background: linear-gradient(160deg, #3a2618, var(--frame) 60%);
+    box-shadow:
+        inset 0 0 0 1px var(--frame-edge),
+        0 2px 0 #160d07,
+        0 18px 40px rgba(0, 0, 0, 0.45);
+}
+
+.board-surface {
+    position: relative;
+    width: var(--board);
+    height: var(--board);
 }
 
 #board {
     display: grid;
-    grid-template-columns: repeat(8, 50px);
-    grid-template-rows: repeat(8, 50px);
-    border: 2px solid #333;
+    grid-template-columns: repeat(8, 1fr);
+    grid-template-rows: repeat(8, 1fr);
+    width: 100%;
+    height: 100%;
+    box-shadow: 0 0 0 2px #120a05;
+}
+
+.rank {
+    display: contents;
 }
 
 .square {
-    width: 50px;
-    height: 50px;
-    display: flex;
-    justify-content: center;
-    align-items: center;
+    position: relative;
+    outline: none;
 }
 
-.light {
-    background-color: #f0d9b5;
+.square.light { background: var(--buff); }
+.square.dark { background: var(--green); }
+.square.dark.last { background: var(--green-lit); }
+.square.movable { cursor: pointer; }
+
+.num {
+    position: absolute;
+    top: 4%;
+    left: 7%;
+    color: rgba(234, 219, 176, 0.5);
+    font-family: var(--sans);
+    font-size: calc(var(--board) * 0.021);
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    pointer-events: none;
 }
 
-.dark {
-    background-color: #b58863;
+/* A move can end here: a gold dot. A jump can land here: a gold ring. */
+.square.target::after {
+    content: "";
+    position: absolute;
+    inset: 37%;
+    border-radius: 50%;
+    background: var(--gold);
+    opacity: 0.85;
+}
+
+.square.target.capture::after {
+    inset: 28%;
+    background: none;
+    border: calc(var(--board) * 0.007) solid var(--gold);
+}
+
+.square.target:hover::after { opacity: 1; inset: 33%; }
+.square.target.capture:hover::after { inset: 24%; }
+
+/* Pieces that can (and so must) jump. */
+.square.must,
+.square.selected {
+    box-shadow: inset 0 0 0 calc(var(--board) * 0.006) var(--gold);
+}
+
+.square.hint {
+    background-image: repeating-linear-gradient(45deg, rgba(242, 193, 78, 0.22) 0 6px, transparent 6px 12px);
+}
+
+.square:focus-visible {
+    box-shadow: inset 0 0 0 3px #fff, inset 0 0 0 5px #000;
+}
+
+/* ---- Pieces ------------------------------------------------------------------- */
+
+#pieces {
+    position: absolute;
+    inset: 0;
+    z-index: 2; /* above the squares, so a focused square never covers its checker */
+    pointer-events: none;
 }
 
 .piece {
-    width: 40px;
-    height: 40px;
-    border-radius: 50%;
-    cursor: pointer;
-}
-
-.red {
-    background-color: red;
-    border: 2px solid darkred;
-}
-
-.black {
-    background-color: #333;
-    border: 2px solid #000;
-}
-
-.king::after {
-    content: '👑';
-    font-size: 25px;
-    color: gold;
     position: absolute;
-    transform: translate(0, -2px);
+    top: 0;
+    left: 0;
+    display: grid;
+    place-items: center;
+    width: 12.5%;
+    height: 12.5%;
+    transform: translate(calc(var(--c) * 100%), calc(var(--r) * 100%));
+    transition: transform var(--step) cubic-bezier(0.3, 0.7, 0.4, 1), opacity var(--step) ease;
 }
 
-.selected {
-    box-shadow: 0 0 10px 3px yellow;
+.piece.moving { z-index: 3; }
+.piece.lifted { z-index: 2; }
+.piece.taken { opacity: 0.3; }
+
+.piece.red {
+    --face: var(--red-face);
+    --ridge: var(--red-ridge);
+    --edge: var(--red-edge);
+    --crown: var(--red-crown);
 }
 
-#game-info {
-    margin-top: 20px;
+.piece.black {
+    --face: var(--black-face);
+    --ridge: var(--black-ridge);
+    --edge: var(--black-edge);
+    --crown: var(--black-crown);
+}
+
+.checker {
+    grid-area: 1 / 1;
+    display: grid;
+    place-items: center;
+    width: 76%;
+    height: 76%;
+    border-radius: 50%;
+    background:
+        radial-gradient(circle at 38% 32%, rgba(255, 255, 255, 0.2), transparent 45%),
+        radial-gradient(circle, var(--face) 0 46%, var(--edge) 47% 50%, var(--face) 51% 66%, transparent 67%),
+        repeating-conic-gradient(var(--face) 0 6deg, var(--ridge) 6deg 12deg);
+    box-shadow:
+        0 calc(var(--board) * 0.005) 0 var(--edge),
+        0 calc(var(--board) * 0.009) calc(var(--board) * 0.012) rgba(0, 0, 0, 0.45);
+    transform: translateY(calc(var(--stack, 0%) + var(--lift, 0%)));
+    transition: transform var(--step) ease, box-shadow var(--step) ease;
+}
+
+.piece.black .checker {
+    box-shadow:
+        0 calc(var(--board) * 0.005) 0 var(--edge),
+        0 0 0 1px rgba(255, 255, 255, 0.07),
+        0 calc(var(--board) * 0.009) calc(var(--board) * 0.012) rgba(0, 0, 0, 0.5);
+}
+
+/* A king is a second checker stacked on the first. */
+.checker.under { display: none; }
+.piece.king .checker.under { display: block; --stack: 9%; }
+.piece.king .checker.top { --stack: -8%; }
+
+.crown {
+    display: none;
+    width: 46%;
+    height: 46%;
+    fill: var(--crown);
+    filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.45));
+}
+
+.piece.king .crown { display: block; }
+
+.piece.lifted .checker.top {
+    --lift: -9%;
+    box-shadow:
+        0 calc(var(--board) * 0.005) 0 var(--edge),
+        0 0 0 calc(var(--board) * 0.005) var(--gold),
+        0 calc(var(--board) * 0.022) calc(var(--board) * 0.02) rgba(0, 0, 0, 0.45);
+}
+
+.piece.crowned .checker.top { animation: crown-drop calc(var(--step) * 2) ease-out; }
+
+@keyframes crown-drop {
+    from { transform: translateY(-40%) scale(1.08); opacity: 0; }
+    to { transform: translateY(var(--stack, 0%)); opacity: 1; }
+}
+
+/* ---- Result card ------------------------------------------------------------- */
+
+.result {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    z-index: 5;
+    width: min(86%, 340px);
+    padding: 22px 24px 20px;
+    border-radius: 6px;
+    background: var(--paper);
+    color: var(--ink);
     text-align: center;
+    box-shadow: 0 2px 0 var(--paper-line), 0 22px 50px rgba(0, 0, 0, 0.55);
+    transform: translate(-50%, -50%);
+    animation: result-in 320ms cubic-bezier(0.2, 0.8, 0.3, 1);
 }
 
-#reset-button {
-    margin-top: 20px;
-    padding: 10px 20px;
-    font-size: 16px;
+.result[hidden] { display: none; }
+
+@keyframes result-in {
+    from { opacity: 0; transform: translate(-50%, -44%) scale(0.96); }
+    to { opacity: 1; transform: translate(-50%, -50%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .result { animation: none; }
+}
+
+.result-title {
+    margin: 0;
+    font-size: 2rem;
+    font-weight: 700;
+    line-height: 1.1;
+}
+
+.result-detail {
+    margin: 8px 0 18px;
+    color: var(--pencil);
+    font-size: 1.05rem;
+}
+
+.result-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+}
+
+/* ---- Scoresheet ---------------------------------------------------------------- */
+
+.sheet {
+    padding: 20px 22px 18px;
+    border-radius: 4px;
+    background: var(--paper);
+    color: var(--ink);
+    box-shadow: 0 2px 0 var(--paper-line), 0 14px 30px rgba(0, 0, 0, 0.35);
+}
+
+.status-block {
+    min-height: 5.4rem; /* room for the status and a two-line note, so the buttons stay put */
+}
+
+.status {
+    margin: 0;
+    font-size: 1.45rem;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.note {
+    margin: 6px 0 0;
+    color: var(--pencil);
+    font-family: var(--sans);
+    font-size: 0.9rem;
+    line-height: 1.4;
+}
+
+.note:empty { display: none; }
+
+.actions {
+    display: flex;
+    gap: 8px;
+    margin: 14px 0 18px;
+}
+
+.actions .button { flex: 1; }
+
+.button {
+    min-height: 40px;
+    padding: 8px 14px;
+    border: 1.5px solid var(--ink);
+    border-radius: 4px;
+    background: transparent;
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 0.92rem;
+    font-weight: 600;
     cursor: pointer;
 }
 
-.possible-move {
-    background-color: rgba(0, 255, 0, 0.4);
-} 
+.button:hover:not(:disabled) { background: rgba(33, 61, 110, 0.08); }
+
+.button.primary {
+    background: var(--ink);
+    color: var(--paper);
+}
+
+.button.primary:hover:not(:disabled) { background: #2b4f8c; }
+
+.button:disabled {
+    border-color: var(--paper-line);
+    color: #a59a86;
+    cursor: default;
+}
+
+.button:focus-visible,
+.choice input:focus-visible + span,
+.moves-scroll:focus-visible,
+.rules summary:focus-visible {
+    outline: 3px solid var(--gold);
+    outline-offset: 2px;
+}
+
+h2 {
+    margin: 0 0 6px;
+    font-size: 1.1rem;
+    font-weight: 700;
+}
+
+.moves-scroll {
+    max-height: 13.5rem;
+    overflow-y: auto;
+    border-top: 1.5px solid var(--ink);
+    border-bottom: 1.5px solid var(--ink);
+}
+
+.scoresheet {
+    width: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+}
+
+.scoresheet thead th {
+    position: sticky;
+    top: 0;
+    padding: 5px 8px;
+    background: var(--paper);
+    color: var(--pencil);
+    font-family: var(--sans);
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-align: left;
+    box-shadow: 0 1px 0 var(--paper-line);
+}
+
+.scoresheet tbody th {
+    width: 2.6em;
+    padding: 4px 8px;
+    color: var(--pencil);
+    font-weight: 400;
+    text-align: right;
+}
+
+.scoresheet td {
+    padding: 4px 8px;
+    font-size: 1.05rem;
+}
+
+.scoresheet tbody tr { border-bottom: 1px solid var(--paper-line); }
+
+.scoresheet td.latest {
+    background: rgba(242, 193, 78, 0.35);
+    font-weight: 700;
+}
+
+.moves-empty {
+    margin: 0;
+    padding: 10px 8px;
+    color: var(--pencil);
+    font-style: italic;
+}
+
+.moves-empty[hidden] { display: none; }
+
+/* ---- New game form ------------------------------------------------------------- */
+
+.new-game {
+    margin-top: 20px;
+}
+
+.choice {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0 0 10px;
+    padding: 0;
+    border: 0;
+}
+
+.choice[hidden] { display: none; }
+
+.choice legend {
+    width: 100%;
+    margin-bottom: 4px;
+    padding: 0;
+    color: var(--pencil);
+    font-family: var(--sans);
+    font-size: 0.85rem;
+}
+
+.choice label {
+    position: relative;
+    display: inline-flex;
+    font-family: var(--sans);
+    font-size: 0.9rem;
+    cursor: pointer;
+}
+
+/* Each radio is a labelled pill: the input stays in the page for keyboard and screen readers. */
+.choice input {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+}
+
+.choice .pill {
+    display: inline-block;
+    padding: 6px 12px;
+    border: 1.5px solid var(--paper-line);
+    border-radius: 999px;
+    color: var(--ink);
+}
+
+.choice input:checked + .pill {
+    border-color: var(--ink);
+    background: var(--ink);
+    color: var(--paper);
+}
+
+.choice label:hover .pill { border-color: var(--ink); }
+
+.form-note {
+    margin: 4px 0 10px;
+    color: var(--pencil);
+    font-family: var(--sans);
+    font-size: 0.85rem;
+}
+
+.form-note[hidden] { display: none; }
+
+.new-game .button.primary { width: 100%; }
+
+/* ---- Rules ---------------------------------------------------------------------- */
+
+.rules {
+    margin-top: 18px;
+    border-top: 1px solid var(--paper-line);
+    padding-top: 12px;
+}
+
+.rules summary {
+    cursor: pointer;
+    font-weight: 700;
+}
+
+.rules ul {
+    margin: 10px 0 0;
+    padding-left: 1.1em;
+    color: #2f3a4c;
+    font-size: 0.98rem;
+    line-height: 1.55;
+}
+
+.rules li + li { margin-top: 6px; }

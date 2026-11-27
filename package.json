@@ -1,0 +1,14 @@
+{
+  "name": "checkers",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Checkers in the browser with American rules, a computer opponent and a two-player mode. No build step.",
+  "scripts": {
+    "lint": "node --check engine.js && node --check ai.js && node --check app.js",
+    "test": "node --test",
+    "check": "npm run lint && npm test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

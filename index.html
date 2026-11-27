@@ -3,20 +3,105 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Play checkers against the computer or a friend, with American rules: compulsory jumps, multi-jumps and kings.">
+    <meta name="theme-color" content="#3f2c20">
     <title>Checkers</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%232f6b47'/%3E%3Ccircle cx='16' cy='16' r='11' fill='%23b8262c'/%3E%3Ccircle cx='16' cy='16' r='7' fill='none' stroke='%237a1418' stroke-width='1.5'/%3E%3C/svg%3E">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <h1>Checkers</h1>
-    <div id="game-info">
-        <p>Current Player: <span id="current-player"></span></p>
-        <p id="score-info">Score: Red <span id="red-score">0</span> - Black <span id="black-score">0</span></p>
-        <p id="winner-info" style="display: none;">Winner: <span id="winner"></span></p>
+    <div class="page">
+        <header class="masthead">
+            <h1>Checkers</h1>
+            <p class="tagline">American rules. Black moves first, and jumps are compulsory.</p>
+        </header>
+
+        <main class="play">
+            <div class="seat" id="seat-top"></div>
+
+            <div class="board-frame">
+                <div class="board-surface">
+                    <div id="board" role="grid" aria-label="Checkerboard" aria-describedby="status"></div>
+                    <div id="pieces" aria-hidden="true"></div>
+                    <div id="result" class="result" role="dialog" aria-labelledby="result-title" hidden>
+                        <p id="result-title" class="result-title"></p>
+                        <p id="result-detail" class="result-detail"></p>
+                        <div class="result-actions">
+                            <button type="button" class="button primary" id="play-again">Play again</button>
+                            <button type="button" class="button" id="close-result">See the board</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="seat" id="seat-bottom"></div>
+        </main>
+
+        <aside class="sheet" aria-label="Game controls and moves">
+            <div class="status-block">
+                <p id="status" class="status" aria-live="polite"></p>
+                <p id="note" class="note" aria-live="polite"></p>
+            </div>
+
+            <div class="actions">
+                <button type="button" class="button" id="undo" aria-keyshortcuts="Control+Z">Undo move</button>
+                <button type="button" class="button" id="hint">Show a hint</button>
+            </div>
+
+            <section class="moves" aria-labelledby="moves-title">
+                <h2 id="moves-title">Moves</h2>
+                <div class="moves-scroll" id="moves-scroll" tabindex="0" aria-label="Moves played">
+                    <table class="scoresheet">
+                        <thead>
+                            <tr>
+                                <th scope="col"><span class="visually-hidden">Move</span></th>
+                                <th scope="col">Black</th>
+                                <th scope="col">Red</th>
+                            </tr>
+                        </thead>
+                        <tbody id="moves"></tbody>
+                    </table>
+                    <p class="moves-empty" id="moves-empty">No moves yet. Black moves first.</p>
+                </div>
+            </section>
+
+            <form class="new-game" id="new-game">
+                <h2>New game</h2>
+                <fieldset class="choice">
+                    <legend>Opponent</legend>
+                    <label><input type="radio" name="opponent" value="computer" checked><span class="pill">Computer</span></label>
+                    <label><input type="radio" name="opponent" value="friend"><span class="pill">A friend, on this screen</span></label>
+                </fieldset>
+                <fieldset class="choice" data-computer-only>
+                    <legend>You play</legend>
+                    <label><input type="radio" name="side" value="black" checked><span class="pill">Black, moving first</span></label>
+                    <label><input type="radio" name="side" value="red"><span class="pill">Red</span></label>
+                </fieldset>
+                <fieldset class="choice" data-computer-only>
+                    <legend>Computer level, which changes right away</legend>
+                    <label><input type="radio" name="level" value="easy"><span class="pill">Easy</span></label>
+                    <label><input type="radio" name="level" value="medium" checked><span class="pill">Medium</span></label>
+                    <label><input type="radio" name="level" value="hard"><span class="pill">Hard</span></label>
+                </fieldset>
+                <p class="form-note" id="form-note" hidden>Your choices apply when you start a new game.</p>
+                <button type="submit" class="button primary">Start new game</button>
+            </form>
+
+            <details class="rules">
+                <summary>How to play</summary>
+                <ul>
+                    <li>Men move one square diagonally forward, onto an empty dark square.</li>
+                    <li>Capture by jumping over an opposing piece to the empty square beyond. If you can capture, you must, and you keep jumping with the same piece while you can.</li>
+                    <li>A man that reaches the far row is crowned king and its move ends. Kings move and capture backward as well as forward.</li>
+                    <li>You win when your opponent has no move left. Forty moves each without a capture or a man moving, or the same position three times, is a draw.</li>
+                    <li>Click a piece, then a marked square. On the keyboard, use the arrow keys, Enter to pick up or put down, Esc to put back, and Ctrl+Z to undo.</li>
+                </ul>
+            </details>
+        </aside>
     </div>
-    <div id="board-container">
-        <div id="board"></div>
-    </div>
-    <button id="reset-button">Reset Game</button>
-    <script src="checkers.js"></script>
+
+    <script src="engine.js"></script>
+    <script src="ai.js"></script>
+    <script src="app.js"></script>
 </body>
-</html> 
+</html>
